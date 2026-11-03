@@ -1,0 +1,102 @@
+SOUND.RY — PUBLICAR EN NETLIFY CON LA BASE DE DATOS NEON
+========================================================
+
+Resultado: una dirección tipo https://soundry.netlify.app donde cualquiera
+puede registrarse, y todas las cuentas, álbumes, reseñas, listas, rankings
+y amigos se guardan en tu base de datos Neon (PostgreSQL).
+La web crea sus tablas sola: no hay que escribir SQL.
+Tiempo: unos 15 minutos. Todo es gratis.
+
+
+PASO 1 · Crear la base de datos en Neon
+---------------------------------------
+1. Entra en https://neon.com → "Sign up" (con GitHub, Google o email).
+2. Crea un proyecto ("Create project"):
+   - Project name: soundry
+   - Región: Europa (por ejemplo AWS Europe Central 1 · Frankfurt)
+   - Pulsa "Create".
+3. En el panel del proyecto, pulsa el botón "Connect".
+4. Copia la "connection string" (empieza por postgresql://...).
+   Si aparece la contraseña con asteriscos, pulsa "Show password" antes de copiar.
+   Esa cadena es SECRETA (lleva tu contraseña): no la pegues en ningún archivo
+   de la web ni se la mandes a nadie. Solo va en Netlify (paso 3).
+
+
+PASO 2 · Subir la web a GitHub y conectarla a Netlify
+-----------------------------------------------------
+IMPORTANTE: arrastrando la carpeta a Netlify ("Netlify Drop") la web se ve,
+pero la base de datos NO funciona (Netlify no instala nada ni activa las
+funciones). Hay que hacerlo desde GitHub:
+
+1. En https://github.com crea un repositorio "soundry" (Public) y pulsa
+   "uploading an existing file". Arrastra TODO el contenido de esta carpeta
+   (Ctrl+A), incluidas las carpetas "api" y "netlify" y los archivos
+   package.json y netlify.toml. Pulsa "Commit changes".
+   (Si ya lo subiste antes, sube estos archivos encima: se reemplazan.)
+2. En https://app.netlify.com → "Add new project" (o "Add new site")
+   → "Import an existing project" → "GitHub" → elige "soundry".
+3. No cambies nada en la configuración (netlify.toml ya lo dice todo)
+   y pulsa "Deploy".
+
+
+PASO 3 · Darle a Netlify la dirección de tu base de datos
+---------------------------------------------------------
+1. En tu proyecto de Netlify: "Project configuration" (o "Site configuration")
+   → "Environment variables" → "Add a variable" → "Add a single variable".
+2. Key:   DATABASE_URL
+   Value: pega la connection string de Neon (postgresql://...)
+   Marca que sea "secret" si te lo ofrece. Guarda ("Create variable").
+3. Ve a "Deploys" → "Trigger deploy" → "Deploy project" (o "Clear cache and
+   deploy site"). Hace falta para que la web vea la variable nueva.
+
+
+PASO 4 · Comprobar
+------------------
+1. Abre https://TU-WEB.netlify.app/diagnostico.html
+   La primera línea debe decir:
+   "✓ Base de datos (Neon) — 3 perfiles en la base de datos"
+2. Regístrate y añade un álbum. Ábrela en el móvil o en otro navegador:
+   tu perfil sale en "Members".
+3. En Neon → tu proyecto → "Tables" verás la tabla "perfiles" con los datos.
+
+Si sale ✗:
+- "no tiene la base de datos conectada" → falta el paso 3 (o falta volver a desplegar).
+- "no responde /api" → la web se subió arrastrando; hazlo desde GitHub (paso 2).
+- Otro error → copia el resumen de diagnostico.html y pásaselo a Claude.
+
+
+CÓMO FUNCIONA (por si lo pregunta la profesora)
+------------------------------------------------
+- Parte visible: HTML, CSS y app.js (web estática).
+- Servidor: funciones de Netlify. netlify/functions/api.mjs recibe /api/*
+  y ejecuta los archivos de la carpeta "api", que hablan con Neon con el
+  paquete oficial @neondatabase/serverless (en package.json; Netlify lo
+  instala solo).
+- Base de datos Neon (PostgreSQL), tabla "perfiles":
+    username (clave primaria), email (único), pass_hash, data (jsonb),
+    creado, updated_at
+  En "data" va la colección, listas, reseñas, ranking, amigos y actividad.
+  La tabla se crea sola la primera vez (CREATE TABLE IF NOT EXISTS).
+- Contraseñas cifradas con scrypt y sal; sesiones con token firmado (HMAC)
+  de 30 días; cada persona solo puede modificar su propio perfil; los emails
+  y contraseñas nunca se envían a otros usuarios.
+- Rutas:
+    GET  /api/estado     ¿hay base de datos conectada?
+    GET  /api/perfiles   todos los perfiles públicos
+    POST /api/registro   crear cuenta
+    POST /api/login      iniciar sesión (usuario o email + contraseña)
+    GET  /api/yo         comprobar la sesión
+    PUT  /api/perfil     guardar mi perfil
+
+
+A TENER EN CUENTA
+-----------------
+- Abriendo index.html con doble clic en tu ordenador, la web funciona en
+  "modo local" (datos solo en ese navegador). La base de datos compartida
+  funciona en la versión publicada.
+- Los perfiles de ejemplo (lucia, marcos, ana) se ven, pero no se puede entrar
+  con ellos. Para borrarlos, en Neon → "SQL Editor":
+      DELETE FROM perfiles WHERE pass_hash IS NULL;
+- Para cambiar algo: súbelo a GitHub ("Add file" → "Upload files") y Netlify
+  actualiza la web sola.
+- La misma carpeta también funciona en Vercel (Storage → Neon → Connect).

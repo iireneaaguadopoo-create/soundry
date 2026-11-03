@@ -1,0 +1,7 @@
+# Configuración para Netlify: la web está en la raíz y las funciones en netlify/functions
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"

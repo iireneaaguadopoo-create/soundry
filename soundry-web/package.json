@@ -1,0 +1,9 @@
+{
+  "name": "soundry",
+  "private": true,
+  "type": "module",
+  "description": "Sound.ry — web tipo Letterboxd de música. Web estática + funciones de Vercel con base de datos Neon.",
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  }
+}

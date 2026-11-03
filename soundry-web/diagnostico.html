@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Diagnóstico · Sound.ry</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .diag { width: min(820px, 100% - 3rem); margin: 3rem auto; font-family: var(--f-texto); letter-spacing: 0; }
+    .diag h1 { font-family: var(--f-logo); color: var(--claro); font-weight: 400; font-size: 2.6rem; }
+    .diag p { margin-top: .8rem; line-height: 1.5; }
+    .diag ol { list-style: none; margin-top: 2rem; display: flex; flex-direction: column; gap: .8rem; }
+    .diag li { background: var(--marino); border-radius: 10px; padding: 1rem 1.2rem; display: grid; grid-template-columns: 2rem 1fr auto; gap: 1rem; align-items: center; }
+    .diag .r { font-size: 1.4rem; }
+    .diag small { display: block; opacity: .75; margin-top: .2rem; word-break: break-word; }
+    .diag img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; background: var(--gris); }
+    .diag textarea { width: 100%; height: 140px; margin-top: 1rem; border-radius: 8px; border: 0; padding: .8rem; font-family: monospace; font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <main class="diag">
+    <h1>Diagnóstico</h1>
+    <p>Esta página comprueba si tu navegador puede conectarse a las bases de datos musicales que usa Sound.ry para las portadas y las sugerencias. Espera unos segundos.</p>
+    <p id="donde"></p>
+    <ol id="lista"></ol>
+    <p>Si algo sale con ✗, copia este resumen y pásaselo a Claude:</p>
+    <textarea id="resumen" readonly></textarea>
+    <p><a href="index.html" class="enlace">← Volver a la web</a></p>
+  </main>
+  <script>
+  (function () {
+    const lista = document.getElementById("lista"), resumen = document.getElementById("resumen");
+    const lineas = ["Sound.ry diagnóstico v6", "URL: " + location.href, "Navegador: " + navigator.userAgent, "Online: " + navigator.onLine];
+    document.getElementById("donde").innerHTML = location.protocol === "file:"
+      ? "✓ Estás abriendo la web desde los archivos de tu ordenador (correcto)."
+      : "⚠️ Estás abriendo la web desde <b>" + location.host + "</b>. Desde aquí puede que no se pueda conectar a internet: abre <code>index.html</code> desde tu carpeta.";
+    function fila(nombre) {
+      const li = document.createElement("li");
+      li.innerHTML = '<span class="r">⏳</span><span><b>' + nombre + '</b><small>Probando…</small></span><span></span>';
+      lista.appendChild(li);
+      return (ok, detalle, img) => {
+        li.querySelector(".r").textContent = ok ? "✓" : "✗";
+        li.querySelector("small").textContent = detalle;
+        if (img) li.lastElementChild.innerHTML = '<img alt="" src="' + img + '">';
+        lineas.push((ok ? "OK   " : "FAIL ") + nombre + " — " + detalle);
+        resumen.value = lineas.join("\n");
+      };
+    }
+    const tiempo = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error("tiempo agotado")), ms))]);
+    function jsonp(url) {
+      return tiempo(new Promise((res, rej) => {
+        const cb = "diag" + Math.random().toString(36).slice(2);
+        const s = document.createElement("script");
+        window[cb] = (d) => { delete window[cb]; s.remove(); res(d); };
+        s.onerror = () => { s.remove(); rej(new Error("el script no cargó (bloqueado o sin conexión)")); };
+        s.src = url + "&callback=" + cb;
+        document.head.appendChild(s);
+      }), 8000);
+    }
+    function imagen(url) {
+      return tiempo(new Promise((res, rej) => { const i = new Image(); i.onload = () => res(url); i.onerror = () => rej(new Error("la imagen no cargó")); i.src = url; }), 8000);
+    }
+    const tests = [
+      ["Apple Music (fetch)", async () => { const r = await tiempo(fetch("https://itunes.apple.com/search?media=music&entity=album&limit=1&country=ES&term=motomami"), 8000); if (!r.ok) throw new Error("HTTP " + r.status); const d = await r.json(); const x = d.results[0]; return [x ? x.collectionName + " — " + x.artistName : "0 resultados", x && x.artworkUrl100]; }],
+      ["Apple Music (JSONP)", async () => { const d = await jsonp("https://itunes.apple.com/search?media=music&entity=album&limit=1&country=ES&term=motomami"); const x = d.results[0]; return [x ? x.collectionName + " — " + x.artistName : "0 resultados", x && x.artworkUrl100]; }],
+      ["Deezer (JSONP)", async () => { const d = await jsonp("https://api.deezer.com/search/album?q=motomami&limit=1&output=jsonp"); if (d.error) throw new Error(d.error.message); const x = d.data[0]; return [x ? x.title + " — " + x.artist.name : "0 resultados", x && x.cover_medium]; }],
+      ["MusicBrainz (fetch)", async () => { const r = await tiempo(fetch("https://musicbrainz.org/ws/2/release-group/?fmt=json&limit=1&query=motomami"), 8000); if (!r.ok) throw new Error("HTTP " + r.status); const d = await r.json(); const x = d["release-groups"][0]; return [x ? x.title : "0 resultados", null]; }],
+    ];
+    if (/^https?:$/.test(location.protocol)) {
+      tests.unshift(["Base de datos (Neon)", async () => {
+        const r = await tiempo(fetch("api/estado", { cache: "no-store" }), 10000);
+        if (r.status === 404) throw new Error("no responde /api: ¿la subiste desde GitHub? (arrastrando la carpeta a Netlify no se activan las funciones)");
+        const d = await r.json();
+        if (!d.baseDeDatos) throw new Error("la web no tiene la base de datos conectada → añade la variable DATABASE_URL (Netlify → Site configuration → Environment variables) y vuelve a desplegar");
+        if (!d.ok) throw new Error(d.error || "error en la base de datos");
+        return [d.perfiles + " perfiles en la base de datos", null];
+      }]);
+    } else {
+      lineas.push("Base de datos: no se usa al abrir la web como archivo (modo local). Funciona en la versión publicada en Vercel.");
+    }
+    tests.forEach(([nombre, fn]) => {
+      const fin = fila(nombre);
+      fn().then(async ([txt, img]) => {
+        if (img) { try { await imagen(img); fin(true, txt + " (portada OK)", img); } catch (e) { fin(true, txt + " — pero la portada no cargó"); } }
+        else fin(true, txt);
+      }).catch((e) => fin(false, e.message || String(e)));
+    });
+    resumen.value = lineas.join("\n");
+  })();
+  </script>
+</body>
+</html>

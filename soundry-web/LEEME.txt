@@ -1,0 +1,40 @@
+SOUND.RY — Web tipo Letterboxd de música
+=========================================
+
+CÓMO ABRIRLA
+  Doble clic en index.html (con conexión a internet para las portadas y las sugerencias).
+  Cuentas de ejemplo (solo en modo local): lucia, marcos, ana — contraseña: demo1234
+  Para publicarla con la base de datos Neon: GUIA-NEON-NETLIFY.txt
+
+ARCHIVOS
+  index.html              Portada (Get Started!)
+  acceso.html             Iniciar sesión / Registrarse
+  inicio.html             Inicio: novedades, populares y reseñas
+  albumes.html            Explorar: buscador + base de datos musical (Apple Music y Deezer)
+  listas.html             Listas populares
+  crear-lista.html        Crear / editar lista
+  miembros.html           Miembros (seguir a otras personas)
+  perfil.html             Perfil: favoritos, likes, reseñas, amigos
+  perfil-actividad.html   Actividad
+  perfil-albumes.html     Mis álbumes y EPs (añadir / editar)
+  perfil-sencillos.html   Mis sencillos
+  perfil-playlists.html   Mis listas
+  perfil-resenas.html     Mis reseñas
+  perfil-rankings.html    Mi ranking
+  diagnostico.html        Comprueba la conexión con la base de datos y las bases de datos musicales
+  styles.css              Todo el diseño (colores, tipografías, responsive)
+  app.js                  Toda la lógica: cuentas, datos, búsqueda, portadas
+  api/                    Funciones del servidor que guardan los datos en la base de datos Neon
+  netlify/functions/      Adaptador para que esas funciones funcionen en Netlify
+  netlify.toml            Configuración de Netlify
+  package.json            Dependencia de Neon (@neondatabase/serverless); Netlify la instala sola
+  GUIA-NEON-NETLIFY.txt   Paso a paso para publicar en Netlify con la base de datos Neon
+
+DÓNDE SE GUARDAN LOS DATOS
+  - Abriendo index.html con doble clic (modo local): en el navegador. Cada navegador tiene sus datos.
+  - Publicada en Netlify (o Vercel) con Neon conectado: en la base de datos Neon (PostgreSQL),
+    compartida por todo el mundo. Ver GUIA-NEON-NETLIFY.txt.
+
+DATOS MUSICALES
+  Búsqueda y portadas: Apple Music (iTunes Search API) y Deezer; MusicBrainz como reserva.
+  Tipografías: Google Fonts (Luckiest Guy, M PLUS 1 Code, Inter).
