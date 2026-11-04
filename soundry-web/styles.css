@@ -726,3 +726,41 @@ button.tarjeta:hover .tarjeta__add, button.tarjeta:focus-visible .tarjeta__add {
 @media (hover: none) { .tarjeta__add { opacity: 1; } }
 body.cargando main, body.cargando #perfil-top { opacity: .35; pointer-events: none; transition: opacity .2s; }
 body.cargando::after { content: "Loading…"; position: fixed; left: 50%; top: 45%; transform: translateX(-50%); background: var(--marino); color: var(--claro); padding: .8rem 1.4rem; border-radius: 10px; z-index: 60; }
+
+/* =========================================================
+   Acceso: ver contraseña, comprobaciones y código de recuperación
+   ========================================================= */
+.campo-pass { position: relative; display: flex; }
+.campo-pass input { flex: 1; padding-right: 3.2rem; }
+.ver-pass {
+  position: absolute; right: .35rem; top: 50%; transform: translateY(-50%);
+  width: 40px; height: 40px; display: grid; place-items: center;
+  background: none; border: 0; border-radius: 6px; color: var(--azul); cursor: pointer; opacity: .7;
+}
+.ver-pass:hover, .ver-pass:focus-visible { opacity: 1; background: rgb(2 62 138 / .08); }
+.ver-pass svg { width: 22px; height: 22px; }
+
+.estado-campo { min-height: 1.2em; }
+.estado-campo.ok { color: #7ef0b0; opacity: 1; }
+.estado-campo.mal { color: #ffb4b4; opacity: 1; }
+.campo input.invalido { box-shadow: 0 0 0 2px #ff8a8a; }
+.boton[disabled] { opacity: .45; cursor: not-allowed; }
+
+.olvido { text-align: right; margin-top: -.6rem; font-size: .95rem; }
+.olvido a { color: var(--cian); text-decoration: underline; text-underline-offset: 3px; }
+.olvido a:hover { color: var(--claro); }
+.pista--izq { text-align: left; }
+
+.codigo-rec { display: flex; flex-direction: column; gap: 1.3rem; }
+.codigo-rec h1 { font-weight: 400; color: var(--claro); font-size: 1.8rem; }
+.codigo-rec .pista { text-align: left; line-height: 1.5; }
+.codigo-caja {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  background: var(--azul); border: 2px dashed var(--cian); border-radius: 10px; padding: 1rem 1.2rem;
+}
+.codigo-caja code { font-family: var(--f-ui); font-size: 1.6rem; letter-spacing: .12em; color: var(--claro); user-select: all; }
+.codigo-caja--s { padding: .6rem .8rem; }
+.codigo-caja--s code { font-size: 1.15rem; }
+.check-guardado { display: flex; align-items: center; gap: .6rem; cursor: pointer; }
+.check-guardado input { width: 20px; height: 20px; accent-color: var(--cian); }
+.modal .ayuda { margin: 0; }

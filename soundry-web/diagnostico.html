@@ -75,6 +75,12 @@
         if (!d.ok) throw new Error(d.error || "error en la base de datos");
         return [d.perfiles + " perfiles en la base de datos", null];
       }]);
+      tests.splice(1, 0, ["Emails para recuperar la contraseña (Brevo)", async () => {
+        const r = await tiempo(fetch("api/estado", { cache: "no-store" }), 10000);
+        const d = await r.json();
+        if (!d.email) throw new Error("no configurados → añade BREVO_API_KEY y EMAIL_FROM en Netlify (mira GUIA-NEON-NETLIFY.txt, paso 4) y vuelve a desplegar");
+        return ["configurados", null];
+      }]);
     } else {
       lineas.push("Base de datos: no se usa al abrir la web como archivo (modo local). Funciona en la versión publicada en Vercel.");
     }

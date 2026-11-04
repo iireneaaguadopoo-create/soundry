@@ -50,7 +50,35 @@ PASO 3 · Darle a Netlify la dirección de tu base de datos
    deploy site"). Hace falta para que la web vea la variable nueva.
 
 
-PASO 4 · Comprobar
+PASO 4 · Emails para recuperar la contraseña (Brevo, gratis)
+-----------------------------------------------------------
+Para que "Forgot your password?" mande un email con el enlace.
+Sin este paso la web funciona igual, pero esa opción avisa de que no está activada.
+
+1. Entra en https://www.brevo.com → "Sign up free". Confirma tu email y rellena
+   el perfil (en empresa puedes poner "Sound.ry"). Elige el plan gratuito (Free).
+2. Verifica el remitente (el email desde el que saldrán los correos):
+   - Arriba a la derecha, tu nombre → "Senders, Domains & Dedicated IPs"
+     (o "Settings" → "Senders").
+   - "Senders" → "Add sender" → Name: Sound.ry · Email: tu email (por ejemplo tu Gmail).
+   - Brevo te manda un código o un enlace a ese email: confírmalo.
+3. Crea la clave de la API:
+   - Arriba a la derecha → "SMTP & API" (o "Settings" → "API Keys").
+   - "Generate a new API key" → nombre: soundry → "Generate".
+   - Copia la clave (empieza por xkeysib-). Es SECRETA: solo va en Netlify.
+4. En Netlify → "Environment variables" añade dos variables (igual que DATABASE_URL):
+     BREVO_API_KEY   = la clave de Brevo (márcala como secreta)
+     EMAIL_FROM      = el email que verificaste en el paso 2
+5. "Deploys" → "Trigger deploy" → "Deploy project".
+6. Prueba: en Log in → "Forgot your password?" → tu email. Si no llega en un minuto,
+   mira en Spam. En diagnostico.html la línea de Brevo debe salir con ✓.
+
+Si sale un error de Brevo diciendo que la plataforma transaccional no está activada,
+entra en Brevo → "Transactional" y sigue los pasos que te pida (a veces hay que
+escribir a su soporte para activarla; es gratis).
+
+
+PASO 5 · Comprobar
 ------------------
 1. Abre https://TU-WEB.netlify.app/diagnostico.html
    La primera línea debe decir:
@@ -60,6 +88,7 @@ PASO 4 · Comprobar
 3. En Neon → tu proyecto → "Tables" verás la tabla "perfiles" con los datos.
 
 Si sale ✗:
+- Línea de Brevo → falta el paso 4 (solo afecta a "Forgot your password?").
 - "no tiene la base de datos conectada" → falta el paso 3 (o falta volver a desplegar).
 - "no responde /api" → la web se subió arrastrando; hazlo desde GitHub (paso 2).
 - Otro error → copia el resumen de diagnostico.html y pásaselo a Claude.
@@ -87,6 +116,11 @@ CÓMO FUNCIONA (por si lo pregunta la profesora)
     POST /api/login      iniciar sesión (usuario o email + contraseña)
     GET  /api/yo         comprobar la sesión
     PUT  /api/perfil     guardar mi perfil
+    GET  /api/disponible ¿está libre este usuario / email? (Sign up)
+    POST /api/olvide     enviar el email para recuperar la contraseña (Brevo)
+    POST /api/restablecer  poner la contraseña nueva con el enlace del email
+- Recuperar contraseña: se envía un enlace con un token aleatorio que caduca en
+  1 hora y solo sirve una vez; en la base de datos solo se guarda su huella (hash).
 
 
 A TENER EN CUENTA

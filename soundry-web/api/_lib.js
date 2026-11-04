@@ -27,6 +27,9 @@ export function prepararBaseDeDatos() {
         creado     timestamptz NOT NULL DEFAULT now(),
         updated_at timestamptz NOT NULL DEFAULT now()
       )`;
+      await q`ALTER TABLE perfiles ADD COLUMN IF NOT EXISTS reset_hash text`;
+      await q`ALTER TABLE perfiles ADD COLUMN IF NOT EXISTS reset_expira timestamptz`;
+      await q`ALTER TABLE perfiles ADD COLUMN IF NOT EXISTS reset_enviado timestamptz`;
       const filas = await q`SELECT count(*)::int AS n FROM perfiles`;
       if (filas[0].n === 0) {
         for (const p of EJEMPLOS) {
@@ -50,6 +53,41 @@ export function comprobarPassword(password, guardado) {
   const a = Buffer.from(h, "hex");
   const b = crypto.scryptSync(password, sal, 32);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// --- Recuperar contraseña por email ---
+export const hashToken = (t) => crypto.createHash("sha256").update(String(t)).digest("hex");
+export const nuevoTokenReset = () => crypto.randomBytes(24).toString("hex");
+
+// Dirección pública de la web (para el enlace del email)
+export function origenWeb(req) {
+  const fija = process.env.SITE_URL || process.env.URL; // Netlify pone URL automáticamente
+  if (fija) return fija.replace(/\/$/, "");
+  const h = req.headers || {};
+  const host = h["x-forwarded-host"] || h.host;
+  const proto = (h["x-forwarded-proto"] || "https").split(",")[0];
+  return proto + "://" + host;
+}
+
+// Envío de emails con Brevo (https://www.brevo.com)
+export const hayEmail = () => !!(process.env.BREVO_API_KEY && process.env.EMAIL_FROM);
+export async function enviarEmail({ para, asunto, html, texto }) {
+  const r = await fetch(process.env.BREVO_API_URL || "https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": process.env.BREVO_API_KEY.trim(), "Content-Type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      sender: { name: process.env.EMAIL_FROM_NAME || "Sound.ry", email: process.env.EMAIL_FROM.trim() },
+      to: [{ email: para }],
+      subject: asunto,
+      htmlContent: html,
+      textContent: texto,
+    }),
+  });
+  if (!r.ok) {
+    let detalle = "";
+    try { detalle = (await r.json()).message || ""; } catch (e) { /* nada */ }
+    throw new Error("Brevo " + r.status + (detalle ? ": " + detalle : ""));
+  }
 }
 
 // --- Sesiones: token firmado (válido 30 días) ---
@@ -92,7 +130,7 @@ export function ruta(metodos, fn) {
       await fn(req, res);
     } catch (e) {
       console.error(e);
-      enviar(res, 500, { error: "Database error: " + (e.message || e) });
+      enviar(res, 500, { error: "Server error: " + (e.message || e) });
     }
   };
 }
