@@ -22,10 +22,16 @@
   <main class="contenedor">
     <div class="cabecera-listas">
       <h1>Members</h1>
-      <p class="nota">Follow people to see them in your Friends.</p>
+      <div class="buscador">
+        <input id="buscar-miembro" type="search" placeholder="Search people by name…" aria-label="Search members">
+      </div>
     </div>
+    <section class="seccion" id="seccion-afines">
+      <h2 class="titulo-seccion"><span>Similar taste to you</span><span class="nota">Based on the albums, EPs and singles you have in common</span></h2>
+      <div class="rejilla rejilla--4 rejilla--miembros" id="miembros-afines"></div>
+    </section>
     <section class="seccion">
-      <h2 class="titulo-seccion"><span>Everyone on sound.ry</span></h2>
+      <h2 class="titulo-seccion"><span>Everyone on sound.ry</span><span id="n-miembros" class="nota"></span></h2>
       <div class="rejilla rejilla--4 rejilla--miembros" id="miembros"></div>
     </section>
   </main>

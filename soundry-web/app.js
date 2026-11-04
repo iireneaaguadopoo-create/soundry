@@ -196,29 +196,123 @@
 
   function itemCard(it, owner, opts = {}) {
     const { stars = true, sub = true } = opts;
-    return `<button type="button" class="tarjeta" data-item="${it.id}" data-owner="${owner.id}">
+    return `<a class="tarjeta" href="${enlaceAlbum(it, owner)}">
       ${coverHTML(it)}
       <span class="tarjeta__nombre">${esc(it.title)}</span>
       ${sub ? `<span class="tarjeta__sub">${esc(it.artist)} · ${TYPE[it.type]}${it.year ? " · " + it.year : ""}</span>` : ""}
+      ${opts.extra || ""}
       ${stars ? starsHTML(it.rating) : ""}
-    </button>`;
+    </a>`;
   }
+
+  // --- Likes y respuestas: se guardan en el perfil de QUIEN da like o responde ---
+  const refResena = (owner, it) => owner.id + ":" + it.id;
+  const likesDe = (ref) => usuarios().filter((u) => (u.likedReviews || []).includes(ref));
+  const respuestasDe = (ref) => {
+    const out = [];
+    usuarios().forEach((u) => (u.replies || []).forEach((r) => { if (r.ref === ref) out.push({ ...r, autor: u }); }));
+    return out.sort((x, y) => x.date.localeCompare(y.date));
+  };
+  const albumKey = (title, artist) => norm(title) + "|" + norm(artist);
+  const enlaceAlbum = (it, owner) => `album.html#i-${it.id}-${owner.id}`;
 
   function reviewCard(it, owner) {
     const largo = it.review.length > 260;
     const texto = largo ? it.review.slice(0, 260).replace(/\s+\S*$/, "") + ". . ." : it.review;
+    const ref = refResena(owner, it);
+    const u = me();
+    const likes = likesDe(ref).length;
+    const yaLike = !!u && (u.likedReviews || []).includes(ref);
+    const mia = !!u && u.id === owner.id;
+    const nResp = respuestasDe(ref).length;
     return `<article class="resena">
       <div class="resena__cabecera">
-        <button type="button" class="portada-btn" data-item="${it.id}" data-owner="${owner.id}" aria-label="${esc(it.title)}">${coverHTML(it)}</button>
+        <a class="portada-btn" href="${enlaceAlbum(it, owner)}" aria-label="${esc(it.title)}">${coverHTML(it)}</a>
         <div class="resena__info">
           <a href="perfil.html#u-${owner.id}" class="autor">${avatarHTML(owner, "xs")}${esc(owner.name)}</a>
-          <button type="button" class="resena__titulo" data-item="${it.id}" data-owner="${owner.id}">${esc(it.title)}</button>
+          <a class="resena__titulo" href="${enlaceAlbum(it, owner)}">${esc(it.title)}</a>
           ${starsHTML(it.rating, true)}
           <span class="fecha">${esc(it.artist)} · ${timeAgo(it.reviewDate || it.added)}</span>
         </div>
       </div>
-      <p class="resena__texto">${esc(texto)} ${largo ? `<button type="button" class="mas" data-item="${it.id}" data-owner="${owner.id}">More</button>` : ""}</p>
+      <p class="resena__texto" data-completo="${esc(it.review)}">${esc(texto)} ${largo ? `<button type="button" class="mas" data-expand>More</button>` : ""}</p>
+      <div class="resena__acciones">
+        <button type="button" class="accion ${yaLike ? "on" : ""}" data-like="${ref}" ${mia ? 'disabled title="You can\'t like your own review"' : ""} aria-pressed="${yaLike}">
+          <span class="corazon">${yaLike ? "♥" : "♡"}</span> ${likes || ""} <span class="sr">${likes === 1 ? "like" : "likes"}</span></button>
+        <button type="button" class="accion" data-replies="${ref}">💬 ${nResp ? nResp + (nResp === 1 ? " reply" : " replies") : "Reply"}</button>
+      </div>
     </article>`;
+  }
+
+  // Conversación de una reseña (modal)
+  function hiloModal(ref) {
+    const [ownerId, itemId] = ref.split(":");
+    const owner = DB.users[ownerId];
+    const it = owner && owner.items.find((x) => x.id === itemId);
+    if (!it) { toast("That review doesn't exist anymore."); return; }
+    const u = me();
+    const pintarRespuestas = () => respuestasDe(ref).map((r) => `
+      <li class="respuesta">
+        <a href="perfil.html#u-${r.autor.id}" class="autor">${avatarHTML(r.autor, "xs")}${esc(r.autor.name)}</a>
+        <span class="fecha">${timeAgo(r.date)}</span>
+        ${u && u.id === r.autor.id ? `<button type="button" class="enlace peligro borrar-resp" data-id="${r.id}">Delete</button>` : ""}
+        <p>${esc(r.text)}</p>
+      </li>`).join("") || `<li class="nota">No replies yet. Start the conversation!</li>`;
+    const box = modal(`
+      <div class="vista hilo">
+        <div class="hilo__resena">
+          <a href="${enlaceAlbum(it, owner)}">${coverHTML(it, "mini")}</a>
+          <div>
+            <a href="perfil.html#u-${owner.id}" class="autor">${avatarHTML(owner, "xs")}${esc(owner.name)}</a>
+            <a class="hilo__titulo" href="${enlaceAlbum(it, owner)}">${esc(it.title)}</a> <span class="fecha">${esc(it.artist)}</span>
+            ${starsHTML(it.rating, true)}
+          </div>
+        </div>
+        <p class="resena__texto">${esc(it.review)}</p>
+        <h3 class="titulo-seccion titulo-seccion--abajo">Replies</h3>
+        <ol class="respuestas">${pintarRespuestas()}</ol>
+        <form class="responder">
+          <label for="txt-resp" class="sr">Your reply</label>
+          <textarea id="txt-resp" rows="2" maxlength="500" placeholder="Write a reply…"></textarea>
+          <button type="submit" class="boton boton--s">Reply</button>
+        </form>
+      </div>`);
+    const lista = $(".respuestas", box);
+    const enganchar = () => $$(".borrar-resp", lista).forEach((b) => (b.onclick = () => {
+      me().replies = (me().replies || []).filter((r) => r.id !== b.dataset.id);
+      guardar(); lista.innerHTML = pintarRespuestas(); enganchar(); render();
+    }));
+    enganchar();
+    $(".responder", box).onsubmit = (e) => {
+      e.preventDefault();
+      const t = $("#txt-resp", box);
+      const text = t.value.trim();
+      if (!text) return t.focus();
+      const yo = me();
+      yo.replies = yo.replies || [];
+      yo.replies.push({ id: rid(), ref, text, date: now() });
+      if (owner.id !== yo.id) log(yo, `Replied to ${owner.name}'s review of “${it.title}”`);
+      guardar();
+      t.value = "";
+      lista.innerHTML = pintarRespuestas(); enganchar(); render();
+      lista.lastElementChild.scrollIntoView({ block: "nearest" });
+    };
+  }
+
+  // --- Afinidad musical entre dos personas ---
+  function afinidad(a, b) {
+    if (!a || !b) return { porcentaje: 0, comunes: [], artistas: [] };
+    const kb = new Map(b.items.map((i) => [albumKey(i.title, i.artist), i]));
+    const vistos = new Set();
+    const comunes = [];
+    a.items.forEach((i) => { const k = albumKey(i.title, i.artist); if (kb.has(k) && !vistos.has(k)) { vistos.add(k); comunes.push([i, kb.get(k)]); } });
+    const ka = new Set(a.items.map((i) => albumKey(i.title, i.artist)));
+    const aa = new Set(a.items.map((i) => norm(i.artist))), ab = new Set(b.items.map((i) => norm(i.artist)));
+    const artistas = [...aa].filter((x) => x && ab.has(x));
+    const nombres = artistas.map((x) => (a.items.find((i) => norm(i.artist) === x) || {}).artist).filter(Boolean);
+    const simI = ka.size && kb.size ? comunes.length / Math.sqrt(ka.size * kb.size) : 0;
+    const simA = aa.size && ab.size ? artistas.length / Math.sqrt(aa.size * ab.size) : 0;
+    return { porcentaje: Math.min(100, Math.round(100 * (0.6 * simI + 0.4 * simA))), comunes, artistas: nombres };
   }
 
   // Busca la portada de una entrada de lista entre los álbumes de todo el mundo
@@ -275,6 +369,7 @@
       year: r.releaseDate ? +r.releaseDate.slice(0, 4) : "",
       cover: r.artworkUrl100 ? r.artworkUrl100.replace(/\/\d+x\d+bb\./, "/600x600bb.") : null,
       genre: r.primaryGenreName || "",
+      ext: r.collectionId ? { s: "itunes", id: r.collectionId } : null,
     };
   }
 
@@ -307,8 +402,8 @@
     return res.flatMap((d, i) => {
       if (d.error) throw new Error("deezer " + (d.error.message || ""));
       return (d.data || []).map((x) => ents[i] === "track"
-        ? { title: x.title, artist: x.artist && x.artist.name, type: "single", year: "", cover: x.album && (x.album.cover_xl || x.album.cover_big) }
-        : { title: x.title, artist: x.artist && x.artist.name, type: x.record_type === "ep" ? "ep" : x.record_type === "single" ? "single" : "album", year: "", cover: x.cover_xl || x.cover_big });
+        ? { title: x.title, artist: x.artist && x.artist.name, type: "single", year: "", cover: x.album && (x.album.cover_xl || x.album.cover_big), ext: x.album && x.album.id ? { s: "deezer", id: x.album.id } : null }
+        : { title: x.title, artist: x.artist && x.artist.name, type: x.record_type === "ep" ? "ep" : x.record_type === "single" ? "single" : "album", year: "", cover: x.cover_xl || x.cover_big, ext: x.id ? { s: "deezer", id: x.id } : null });
     });
   }
 
@@ -396,6 +491,8 @@
   }
   let completando = false;
   const REINTENTO = 6 * 3600e3; // si no se encontró, volver a probar a las 6 h
+  // Redibujar al encontrar portadas, salvo en pantallas con formularios (borraría lo escrito)
+  const refrescarTrasPortadas = () => { if (!["acceso", "landing", "crear-lista"].includes(PAGE) && !$(".modal-fondo")) render(); };
   async function completarPortadas() {
     if (completando) return;
     completando = true;
@@ -419,9 +516,9 @@
       } catch (e) {
         if (++fallosSeguidos >= 3) { LOG("Couldn't reach any music database to fetch covers."); break; }
       }
-      if (cambios && cambios % 4 === 0) { guardar(); render(); }
+      if (cambios && cambios % 4 === 0) { guardar(); refrescarTrasPortadas(); }
     }
-    if (cambios) { guardar(); render(); }
+    if (cambios) { guardar(); refrescarTrasPortadas(); }
     completando = false;
   }
 
@@ -558,7 +655,7 @@
   }
 
   /* ---------- Modal ---------- */
-  function modal(html, onMount) {
+  function modal(html, onMount, focoEn) {
     cerrarModal();
     const fondo = document.createElement("div");
     fondo.className = "modal-fondo";
@@ -569,8 +666,8 @@
     $(".modal-cerrar", fondo).onclick = cerrarModal;
     const box = $(".modal", fondo);
     if (onMount) onMount(box);
-    const f = box.querySelector("input:not([type=file]):not([type=radio]):not([type=checkbox]), textarea, select");
-    if (f) setTimeout(() => f.focus(), 30);
+    const f = (focoEn && box.querySelector(focoEn)) || box.querySelector("input:not([type=file]):not([type=radio]):not([type=checkbox]), textarea, select");
+    if (f) f.focus();
     return box;
   }
   function cerrarModal() {
@@ -610,7 +707,7 @@
   }
 
   /* ---------- Modal: añadir / editar un álbum, EP o sencillo ---------- */
-  function itemForm(item, tipoPorDefecto = "album", alGuardar, previo = {}) {
+  function itemForm(item, tipoPorDefecto = "album", alGuardar, previo = {}, focoEn) {
     const u = me();
     const nuevo = !item;
     const it = item ? { ...item } : { type: tipoPorDefecto, title: "", artist: "", year: "", rating: 0, review: "", fav: false, liked: false, cover: null, ...previo };
@@ -649,11 +746,12 @@
           <button type="button" class="boton boton--gris cancelar">Cancel</button>
           <button type="submit" class="boton">Save</button>
         </div>
-      </form>`);
+      </form>`, null, focoEn);
 
     const form = $("form", box);
     let rating = it.rating || 0;
     let cover = it.cover;
+    let ext = it.ext || null;
     const pintarPrev = () => {
       const t = form.title.value || "?";
       $(".prev", form).innerHTML = coverHTML({ cover, title: t, artist: form.artist.value });
@@ -683,6 +781,7 @@
         form.artist.value = r.artist;
         form.year.value = r.year || "";
         if (r.cover) cover = r.cover;
+        ext = r.ext || null;
         const radio = form.querySelector(`input[name=type][value="${r.type}"]`);
         if (radio) radio.checked = true;
         pintarPrev();
@@ -706,7 +805,7 @@
       if (!title || !artist) { err.textContent = "Title and artist are required."; err.hidden = false; return; }
       if (year && !/^\d{4}$/.test(year)) { err.textContent = "Year must have 4 digits."; err.hidden = false; return; }
       const review = form.review.value.trim();
-      const datos = { type: form.type.value, title, artist, year: year ? +year : "", rating, review, liked: form.liked.checked, fav: form.fav.checked, cover };
+      const datos = { type: form.type.value, title, artist, year: year ? +year : "", rating, review, liked: form.liked.checked, fav: form.fav.checked, cover, ext };
       datos.coverBuscada = null;
       if (nuevo) {
         const n = { id: rid(), added: now(), reviewDate: review ? now() : null, ...datos };
@@ -793,14 +892,22 @@
   /* ---------- Clics comunes (tarjetas) ---------- */
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-item]");
-    if (t) {
-      const owner = DB.users[t.dataset.owner];
-      const it = owner && owner.items.find((x) => x.id === t.dataset.item);
-      if (!it) return;
+    if (t) { location.href = `album.html#i-${t.dataset.item}-${t.dataset.owner}`; return; }
+    const lk = e.target.closest("[data-like]");
+    if (lk) {
       const u = me();
-      if (u && u.id === owner.id) itemForm(it); else itemView(it, owner);
+      if (!u || lk.disabled) return;
+      const ref = lk.dataset.like;
+      u.likedReviews = u.likedReviews || [];
+      if (u.likedReviews.includes(ref)) u.likedReviews = u.likedReviews.filter((x) => x !== ref);
+      else u.likedReviews.push(ref);
+      guardar(); render();
       return;
     }
+    const rp = e.target.closest("[data-replies]");
+    if (rp) { hiloModal(rp.dataset.replies); return; }
+    const ex = e.target.closest("[data-expand]");
+    if (ex) { const p = ex.closest(".resena__texto"); p.textContent = p.dataset.completo; return; }
     const l = e.target.closest("[data-list]");
     if (l) {
       const owner = DB.users[l.dataset.owner];
@@ -1138,7 +1245,7 @@
         if (!b) return;
         const r = externos[+b.dataset.ext];
         if (!r) return;
-        if (!me()) { requiereLogin("albumes.html"); return; }
+        if (r.ext && (r.ext.s === "itunes" || r.ext.s === "deezer")) { location.href = `album.html#${r.ext.s}-${r.ext.id}`; return; }
         itemForm(null, r.type, null, { title: r.title, artist: r.artist, year: r.year || "", cover: r.cover || null, type: r.type });
       });
     }
@@ -1165,11 +1272,193 @@
           ${coverHTML(r)}
           <span class="tarjeta__nombre">${esc(r.title)}</span>
           <span class="tarjeta__sub">${esc(r.artist)} · ${TYPE[r.type]}${r.year ? " · " + r.year : ""}</span>
-          <span class="tarjeta__add">+ Add to my collection</span>
+          <span class="tarjeta__add">${r.ext && r.ext.s !== "mb" ? "See songs →" : "+ Add to my collection"}</span>
         </button>`).join("") || vacio("No results in the music database either. You can add it yourself.", me() ? `<button type="button" class="boton" id="anadir-a-mano">+ Add it manually</button>` : "");
       const m = $("#anadir-a-mano");
       if (m) m.onclick = () => itemForm(null, filtro === "all" ? "album" : filtro, null, { title: $("#buscar").value.trim() });
     }
+  };
+
+  /* --- Página del álbum: canciones, guardar, valorar, reseñas --- */
+  async function cancionesDe(ext) {
+    if (ext.s === "itunes") {
+      let d = await itunes(`https://itunes.apple.com/lookup?id=${ext.id}&entity=song&country=ES&limit=200`);
+      if (!d.results || !d.results.length) d = await itunes(`https://itunes.apple.com/lookup?id=${ext.id}&entity=song&limit=200`);
+      const col = (d.results || []).find((x) => x.wrapperType === "collection");
+      if (!col) throw new Error("not found");
+      const m = desdeItunes(col);
+      const tracks = d.results.filter((x) => x.wrapperType === "track" && x.kind === "song")
+        .sort((x, y) => (x.discNumber - y.discNumber) || (x.trackNumber - y.trackNumber))
+        .map((x) => ({ k: x.discNumber + "-" + x.trackNumber, n: x.trackNumber, disc: x.discNumber, title: x.trackName, artist: x.artistName, ms: x.trackTimeMillis || 0 }));
+      return { meta: { ...m, ext, count: col.trackCount }, tracks };
+    }
+    if (ext.s === "deezer") {
+      const d = await jsonp(`https://api.deezer.com/album/${ext.id}?output=jsonp`, 8000);
+      if (d.error) throw new Error(d.error.message || "deezer");
+      const tracks = ((d.tracks && d.tracks.data) || []).map((x, i) => ({ k: (x.disk_number || 1) + "-" + (x.track_position || i + 1), n: x.track_position || i + 1, disc: x.disk_number || 1, title: x.title, artist: x.artist && x.artist.name, ms: (x.duration || 0) * 1000 }));
+      return {
+        meta: { title: d.title, artist: d.artist && d.artist.name, type: d.record_type === "ep" ? "ep" : d.record_type === "single" ? "single" : "album", year: d.release_date ? +d.release_date.slice(0, 4) : "", cover: d.cover_xl || d.cover_big, genre: (d.genres && d.genres.data && d.genres.data[0] && d.genres.data[0].name) || "", ext },
+        tracks,
+      };
+    }
+    throw new Error("no source");
+  }
+
+  let albumActual = null; // { clave, meta, tracks, estado, error }
+  async function prepararAlbum(hash) {
+    albumActual = { clave: hash, estado: "cargando", meta: null, tracks: [] };
+    let ext = null, base = null;
+    const m1 = /^#(itunes|deezer)-(\d+)$/.exec(hash);
+    const m2 = /^#i-([a-z0-9]+)-([a-z0-9-]+)$/.exec(hash);
+    if (m1) ext = { s: m1[1], id: +m1[2] };
+    else if (m2) {
+      const owner = DB.users[m2[2]];
+      const it = owner && owner.items.find((x) => x.id === m2[1]);
+      if (!it) { albumActual.estado = "noexiste"; return; }
+      base = { title: it.title, artist: it.artist, type: it.type, year: it.year, cover: it.cover, ext: it.ext || null };
+      ext = it.ext && it.ext.s !== "mb" ? it.ext : null;
+      if (!ext) {
+        // Buscar el disco en Apple Music / Deezer para conseguir sus canciones
+        try {
+          const r = await buscarMusica(it.title + " " + it.artist, it.type === "single" ? "song" : "album", 10);
+          const c = mejorCoincidencia(r.filter((x) => x.ext && x.ext.s !== "mb"), it.title, it.artist, it.type);
+          if (c) {
+            ext = c.ext;
+            const yo = me();
+            if (yo && yo.id === owner.id) { it.ext = ext; if (!it.cover && c.cover) it.cover = c.cover; guardar(); }
+          }
+        } catch (e) { /* sin conexión: se muestra sin canciones */ }
+      }
+    } else { albumActual.estado = "noexiste"; return; }
+    try {
+      if (ext) {
+        const r = await cancionesDe(ext);
+        albumActual.meta = base ? { ...r.meta, title: base.title, artist: base.artist, type: base.type || r.meta.type, cover: base.cover || r.meta.cover, year: base.year || r.meta.year } : r.meta;
+        albumActual.tracks = r.tracks;
+      } else albumActual.meta = base;
+      albumActual.estado = "ok";
+    } catch (e) {
+      LOG("Album tracks failed:", e.message);
+      albumActual.meta = base;
+      albumActual.estado = base ? "ok" : "error";
+      albumActual.sinCanciones = true;
+    }
+  }
+
+  const duracion = (ms) => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+
+  paginas.album = () => {
+    const main = $("#album");
+    if (!albumActual || albumActual.clave !== location.hash) {
+      main.innerHTML = `<p class="vacio">Loading album…</p>`;
+      prepararAlbum(location.hash).then(() => paginas.album());
+      return;
+    }
+    if (albumActual.estado === "cargando") return;
+    if (albumActual.estado !== "ok") {
+      main.innerHTML = vacio("We couldn't find this album.", `<a class="boton" href="albumes.html">Explore albums</a>`);
+      return;
+    }
+    const meta = albumActual.meta;
+    const key = albumKey(meta.title, meta.artist);
+    const yo = me();
+    const mio = yo.items.find((i) => albumKey(i.title, i.artist) === key);
+    // Lo que hay en Sound.ry de este disco
+    const deTodos = [];
+    usuarios().forEach((u) => u.items.forEach((i) => { if (albumKey(i.title, i.artist) === key) deTodos.push([i, u]); }));
+    const notas = deTodos.map(([i]) => i.rating).filter(Boolean);
+    const media = notas.length ? notas.reduce((x, y) => x + y, 0) / notas.length : 0;
+    const resenas = deTodos.filter(([i]) => i.review).sort((x, y) => (y[0].reviewDate || "").localeCompare(x[0].reviewDate || ""));
+    // Valoraciones de canciones de todo el mundo
+    const mias = ((yo.trackRatings || {})[key] || { r: {} }).r;
+    const notaCancion = (k) => {
+      const v = [];
+      usuarios().forEach((u) => { const t = (u.trackRatings || {})[key]; if (t && t.r[k] && t.r[k].v) v.push(t.r[k].v); });
+      return v.length ? { media: v.reduce((x, y) => x + y, 0) / v.length, n: v.length } : null;
+    };
+    const total = albumActual.tracks.reduce((x, t) => x + t.ms, 0);
+    const discos = new Set(albumActual.tracks.map((t) => t.disc)).size;
+    const picker = (valor, attrs, s = "") => `<div class="estrellas estrellas--pick${s}" role="radiogroup">${[1, 2, 3, 4, 5].map((v) => `<button type="button" ${attrs} data-v="${v}" aria-label="${v} stars" class="${v <= valor ? "on" : ""}">★</button>`).join("")}</div>`;
+
+    main.innerHTML = `
+      <button type="button" class="enlace volver" id="volver">← Back</button>
+      <section class="album-hero">
+        ${coverHTML(meta, "album-hero__portada")}
+        <div class="album-hero__info">
+          <span class="chip chip--fijo">${TYPE[meta.type] || "Album"}</span>
+          <h1>${esc(meta.title)}</h1>
+          <p class="album-hero__artista">${esc(meta.artist)}</p>
+          <p class="album-hero__datos">${[meta.year, albumActual.tracks.length ? albumActual.tracks.length + (albumActual.tracks.length === 1 ? " song" : " songs") : "", total ? Math.round(total / 60000) + " min" : "", meta.genre].filter(Boolean).map(esc).join(" · ")}</p>
+          <div class="album-hero__stats">${notas.length ? `${starsHTML(media, true)}<span><b>${media.toFixed(1)}</b> from ${notas.length} ${notas.length === 1 ? "rating" : "ratings"} ·</span>` : ""}<span>${deTodos.length} ${deTodos.length === 1 ? "member has" : "members have"} it</span></div>
+          <div class="album-hero__acciones">
+            ${mio ? `<span class="guardado">✓ In your collection</span>
+              <div class="tu-nota"><span>Your rating</span>${picker(mio.rating, "data-nota-album")}</div>
+              <button type="button" class="boton boton--gris boton--s" id="editar-album">Edit</button>`
+              : `<button type="button" class="boton" id="guardar-album">+ Save to my collection</button>`}
+            <button type="button" class="boton ${mio ? "" : "boton--gris"} boton--s" id="resenar">${mio && mio.review ? "Edit my review" : "Write a review"}</button>
+            <span class="like-album">${mio ? `<label><input type="checkbox" id="like-album" ${mio.liked ? "checked" : ""}> ♥ Like</label><label><input type="checkbox" id="fav-album" ${mio.fav ? "checked" : ""}> ★ Favourite</label>` : ""}</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="seccion">
+        <h2 class="titulo-seccion titulo-seccion--abajo"><span>Songs</span><span class="nota">Rate the songs you've listened to</span></h2>
+        ${albumActual.tracks.length ? `<ol class="canciones">${albumActual.tracks.map((t, i) => {
+          const c = notaCancion(t.k);
+          const nuevaDisco = discos > 1 && (i === 0 || albumActual.tracks[i - 1].disc !== t.disc);
+          return `${nuevaDisco ? `<li class="canciones__disco">Disc ${t.disc}</li>` : ""}<li class="cancion">
+            <span class="cancion__n">${t.n}</span>
+            <span class="cancion__titulo">${esc(t.title)}${t.artist && norm(t.artist) !== norm(meta.artist) ? `<small>${esc(t.artist)}</small>` : ""}</span>
+            <span class="cancion__media">${c ? `★ ${c.media.toFixed(1)} <small>(${c.n})</small>` : ""}</span>
+            ${picker((mias[t.k] || {}).v || 0, `data-cancion="${t.k}" data-titulo="${esc(t.title)}"`, " estrellas--cancion")}
+            <span class="cancion__dur">${t.ms ? duracion(t.ms) : ""}</span>
+          </li>`; }).join("")}</ol>`
+        : vacio(albumActual.sinCanciones ? "We couldn't load the songs right now (check your internet connection)." : "We couldn't find the songs of this release in Apple Music or Deezer.")}
+      </section>
+
+      <section class="seccion">
+        <h2 class="titulo-seccion titulo-seccion--abajo"><span>Reviews (${resenas.length})</span></h2>
+        <div class="rejilla rejilla--2">${resenas.map(([i, u]) => reviewCard(i, u)).join("") || vacio("No reviews yet. Be the first!")}</div>
+      </section>
+
+      ${deTodos.length ? `<section class="seccion">
+        <h2 class="titulo-seccion titulo-seccion--abajo"><span>Members who have it</span></h2>
+        <div class="amigos">${deTodos.map(([i, u]) => `<a href="perfil.html#u-${u.id}" class="amigo" title="${esc(u.name)}">${avatarHTML(u, "m")}<span>${esc(u.name)}</span>${i.rating ? `<small class="nota-mini">★ ${i.rating}</small>` : ""}</a>`).join("")}</div>
+      </section>` : ""}`;
+
+    $("#volver").onclick = () => (history.length > 1 ? history.back() : (location.href = "albumes.html"));
+    const guardarEnColeccion = () => {
+      const n = { id: rid(), added: now(), type: meta.type || "album", title: meta.title, artist: meta.artist, year: meta.year || "", cover: meta.cover || null, ext: meta.ext || null, rating: 0, review: "", reviewDate: null, liked: false, fav: false };
+      yo.items.push(n); yo.ranking.push(n.id);
+      log(yo, `Added “${n.title}” by ${n.artist}`);
+      return n;
+    };
+    const g = $("#guardar-album");
+    if (g) g.onclick = () => { guardarEnColeccion(); guardar(); toast("Saved to your collection"); render(); };
+    const ed = $("#editar-album");
+    if (ed) ed.onclick = () => itemForm(mio);
+    $("#resenar").onclick = () => {
+      const it = mio || guardarEnColeccion();
+      if (!mio) guardar();
+      itemForm(it, it.type, () => render(), {}, "#m-review");
+    };
+    const la = $("#like-album"), fa = $("#fav-album");
+    if (la) la.onchange = () => { mio.liked = la.checked; guardar(); };
+    if (fa) fa.onchange = () => { mio.fav = fa.checked; if (fa.checked) log(yo, `Added “${mio.title}” to favourites`); guardar(); };
+    $$("[data-nota-album]").forEach((b) => (b.onclick = () => {
+      const v = +b.dataset.v;
+      mio.rating = mio.rating === v ? 0 : v;
+      guardar(); render();
+    }));
+    $$("[data-cancion]").forEach((b) => (b.onclick = () => {
+      const v = +b.dataset.v, k = b.dataset.cancion;
+      yo.trackRatings = yo.trackRatings || {};
+      const t = (yo.trackRatings[key] = yo.trackRatings[key] || { t: meta.title, a: meta.artist, c: meta.cover || null, r: {} });
+      const actual = (t.r[k] || {}).v || 0;
+      if (actual === v) delete t.r[k]; else t.r[k] = { n: b.dataset.titulo, v };
+      if (!Object.keys(t.r).length) delete yo.trackRatings[key];
+      guardar(); render();
+    }));
   };
 
   /* --- Listas --- */
@@ -1186,15 +1475,29 @@
   };
 
   /* --- Miembros --- */
+  let buscaMiembro = "";
   paginas.miembros = () => {
     const u = me();
-    const lista = usuarios().sort((a, b) => b.items.length - a.items.length);
-    $("#miembros").innerHTML = lista.map((x) => `
+    const bm = $("#buscar-miembro");
+    if (bm && !bm.dataset.listo) { bm.dataset.listo = "1"; bm.oninput = () => { buscaMiembro = norm(bm.value); render(); }; }
+    const coincide = (x) => !buscaMiembro || norm(x.name).includes(buscaMiembro);
+    const tarjeta = (x, af) => `
       <article class="miembro">
         <a href="perfil.html#u-${x.id}" class="miembro__link">${avatarHTML(x, "l")}<span class="miembro__nombre">${esc(x.name)}</span></a>
-        <span class="tarjeta__sub">${x.items.length} releases · ${x.items.filter((i) => i.review).length} reviews · ${x.lists.length} lists</span>
+        ${af && af.porcentaje ? `<span class="afinidad" title="Musical match">${af.porcentaje}% match</span>` : ""}
+        <span class="tarjeta__sub">${af && af.comunes.length ? `<b>${af.comunes.length}</b> in common · ` : ""}${x.items.length} releases · ${x.items.filter((i) => i.review).length} reviews</span>
+        ${af && af.artistas.length ? `<span class="tarjeta__sub artistas-comunes">You both like ${af.artistas.slice(0, 2).map(esc).join(", ")}${af.artistas.length > 2 ? "…" : ""}</span>` : ""}
         ${u && u.id === x.id ? `<span class="nota">That's you</span>` : `<button type="button" class="boton boton--s ${u && u.follows.includes(x.id) ? "boton--gris" : ""}" data-follow="${x.id}">${u && u.follows.includes(x.id) ? "Following" : "Follow"}</button>`}
-      </article>`).join("");
+      </article>`;
+    const otros = usuarios().filter((x) => x.id !== u.id).map((x) => [x, afinidad(u, x)]);
+    const afines = otros.filter(([, af]) => af.porcentaje > 0).sort((a, b) => b[1].porcentaje - a[1].porcentaje);
+    const afinesVis = afines.filter(([x]) => coincide(x));
+    $("#seccion-afines").hidden = !afinesVis.length && !!buscaMiembro;
+    $("#miembros-afines").innerHTML = afinesVis.slice(0, 8).map(([x, af]) => tarjeta(x, af)).join("") ||
+      vacio(u.items.length ? "Nobody shares your taste yet. Invite your friends!" : "Add some albums to your collection and we'll find people with similar taste.", u.items.length ? "" : `<a class="boton" href="albumes.html">Explore albums</a>`);
+    const todos = [[u, null], ...otros].filter(([x]) => coincide(x)).sort((a, b) => b[0].items.length - a[0].items.length);
+    $("#n-miembros").textContent = todos.length + (todos.length === 1 ? " member" : " members");
+    $("#miembros").innerHTML = todos.map(([x, af]) => tarjeta(x, af)).join("") || vacio("No members match your search.");
   };
 
   /* --- Crear / editar lista --- */
@@ -1304,6 +1607,7 @@
           <div class="perfil-hero__texto">
             <h1>${esc(owner.name)}</h1>
             ${owner.bio ? `<p class="bio">${esc(owner.bio)}</p>` : ""}
+            ${!mio && u ? (() => { const af = afinidad(u, owner); return `<p class="afinidad-perfil"><span class="afinidad">${af.porcentaje}% match</span> ${af.comunes.length ? `${af.comunes.length} ${af.comunes.length === 1 ? "release" : "releases"} in common` : "Nothing in common yet"}</p>`; })() : ""}
             <p class="stats"><span><b>${owner.items.filter((i) => i.type !== "single").length}</b> albums & EPs</span><span><b>${owner.items.filter((i) => i.type === "single").length}</b> singles</span><span><b>${owner.items.filter((i) => i.review).length}</b> reviews</span><span><b>${owner.follows.length}</b> friends</span></p>
           </div>
           <div class="perfil-hero__accion">
@@ -1371,13 +1675,26 @@
   const titulo = (txt, extra = "") => `<h2 class="titulo-seccion titulo-seccion--abajo"><span>${txt}</span>${extra}</h2>`;
   const ordenRecientes = (a, b) => (b.added || "").localeCompare(a.added || "");
 
-  paginas.perfil = perfilPagina("user", ({ owner, mio }) => {
+  paginas.perfil = perfilPagina("user", ({ owner, mio, u }) => {
     const favs = owner.items.filter((i) => i.fav).slice(0, 4);
     const likes = owner.items.filter((i) => i.liked).sort(ordenRecientes).slice(0, 4);
     const res = owner.items.filter((i) => i.review).sort((a, b) => (b.reviewDate || "").localeCompare(a.reviewDate || "")).slice(0, 2);
     const amigos = owner.follows.map((id) => DB.users[id]).filter(Boolean);
     const huecoAdd = (n) => mio ? Array.from({ length: Math.max(0, 4 - n) }, () => `<a href="perfil-albumes.html" class="tarjeta tarjeta--hueco"><div class="portada"><span>+</span></div><span class="tarjeta__sub">${n ? "Mark more with ★ in your albums" : "Mark your favourites with ★"}</span></a>`).slice(0, 1).join("") : "";
-    return `
+    let enComun = "";
+    if (!mio && u) {
+      const af = afinidad(u, owner);
+      const orden = { album: 0, ep: 1, single: 2 };
+      const lista = af.comunes.sort((a, b) => orden[a[1].type] - orden[b[1].type]);
+      const tuNota = (mi) => mi.rating ? `<span class="tarjeta__sub tu-nota-mini">You: ${"★".repeat(mi.rating)}</span>` : "";
+      enComun = `<section class="seccion">${titulo(`In common with you <small>(${lista.length})</small>`, `<span class="afinidad">${af.porcentaje}% match</span>`)}
+        ${af.artistas.length ? `<p class="artistas-comunes">Artists you both like: ${af.artistas.slice(0, 8).map((x) => `<span class="chip chip--fijo">${esc(x)}</span>`).join(" ")}</p>` : ""}
+        <div class="rejilla rejilla--4">${lista.slice(0, 12).map(([mi, suyo]) => itemCard(suyo, owner, { stars: true, extra: tuNota(mi) })).join("") ||
+          vacio("You don't have any album, EP or single in common yet.", `<a class="boton boton--s" href="perfil-albumes.html#u-${owner.id}">See ${esc(owner.name)}'s albums</a>`)}</div>
+        ${lista.length > 12 ? `<p class="nota">And ${lista.length - 12} more.</p>` : ""}
+      </section>`;
+    }
+    return `${enComun}
       <section class="seccion">${titulo("Favourites of all times")}
         <div class="rejilla rejilla--4">${favs.map((i) => itemCard(i, owner, { stars: false })).join("") + huecoAdd(favs.length) || vacio("No favourites yet.")}</div></section>
       <section class="seccion">${titulo("Recent Likes")}
@@ -1441,8 +1758,7 @@
       e.preventDefault();
       const v = $("#r-item", box).value;
       if (v === "__new") return itemForm(null, "album");
-      itemForm(u.items.find((i) => i.id === v));
-      setTimeout(() => { const t = $("#m-review"); if (t) t.focus(); }, 60);
+      itemForm(u.items.find((i) => i.id === v), "album", null, {}, "#m-review");
     };
   }
 
@@ -1485,7 +1801,7 @@
     landing: paginas.landing, acceso: paginas.acceso, inicio: paginas.inicio, explorar: paginas.explorar,
     listas: paginas.listas, miembros: paginas.miembros, "crear-lista": paginas.crearLista,
     perfil: paginas.perfil, actividad: paginas.actividad, albumes: paginas.albumes, sencillos: paginas.sencillos,
-    playlists: paginas.playlists, resenas: paginas.resenas, rankings: paginas.rankings,
+    playlists: paginas.playlists, resenas: paginas.resenas, rankings: paginas.rankings, album: paginas.album,
   };
   const PUBLICAS = ["landing", "acceso"];
   function render() {

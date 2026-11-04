@@ -764,3 +764,86 @@ body.cargando::after { content: "Loading…"; position: fixed; left: 50%; top: 4
 .check-guardado { display: flex; align-items: center; gap: .6rem; cursor: pointer; }
 .check-guardado input { width: 20px; height: 20px; accent-color: var(--cian); }
 .modal .ayuda { margin: 0; }
+
+/* =========================================================
+   Página del álbum
+   ========================================================= */
+a.tarjeta { cursor: pointer; }
+a.tarjeta:hover .portada { transform: translateY(-4px); box-shadow: 0 10px 24px rgb(0 0 0 / .25); }
+a.tarjeta:focus-visible { outline: 3px solid var(--cian); outline-offset: 6px; }
+a.portada-btn:hover .portada { transform: translateY(-4px); box-shadow: 0 10px 24px rgb(0 0 0 / .25); }
+a.resena__titulo:hover { color: var(--cian); }
+.album-pagina { padding-top: 2rem; }
+.volver { font-size: 1rem; margin-bottom: 1.6rem; }
+.album-hero { display: grid; grid-template-columns: minmax(200px, 340px) 1fr; gap: 2.8rem; align-items: end; }
+.album-hero__portada { box-shadow: 0 20px 50px rgb(0 0 0 / .35); }
+.album-hero__portada.portada--gen span { font-size: 8rem; }
+.album-hero__info { display: flex; flex-direction: column; gap: .7rem; align-items: flex-start; }
+.album-hero__info h1 { font-weight: 400; color: var(--claro); font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.05; overflow-wrap: anywhere; }
+.album-hero__artista { font-size: 1.5rem; color: var(--cian); }
+.album-hero__datos { opacity: .8; }
+.album-hero__stats { display: flex; flex-direction: row; align-items: center; gap: .6rem; flex-wrap: wrap; font-size: .95rem; width: 100%; }
+.album-hero__stats .estrellas { flex: none; }
+.album-hero__stats b { color: var(--cian); font-weight: 500; }
+.album-hero__acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.4rem; margin-top: .8rem; }
+.guardado { color: #7ef0b0; }
+.tu-nota { display: flex; align-items: center; gap: .6rem; }
+.tu-nota > span { font-size: .9rem; opacity: .8; }
+.tu-nota .estrellas--pick button { font-size: 1.7rem; }
+.like-album { display: flex; gap: 1.2rem; }
+.like-album label { display: flex; align-items: center; gap: .4rem; cursor: pointer; }
+.like-album input { width: 18px; height: 18px; accent-color: var(--cian); }
+
+.canciones { list-style: none; margin-top: 1.2rem; display: flex; flex-direction: column; }
+.cancion {
+  display: grid; grid-template-columns: 2.5ch 1fr auto auto 4.5ch; gap: 1.2rem; align-items: center;
+  padding: .55rem .8rem; border-radius: 8px; border-bottom: 1px solid rgb(0 119 182 / .35);
+}
+.cancion:hover { background: rgb(3 4 94 / .45); }
+.cancion__n { opacity: .6; text-align: right; }
+.cancion__titulo { display: flex; flex-direction: column; min-width: 0; }
+.cancion__titulo small { opacity: .65; font-size: .8rem; }
+.cancion__media { color: var(--cian); font-size: .9rem; white-space: nowrap; }
+.cancion__media small { opacity: .7; color: var(--blanco); }
+.cancion__dur { opacity: .7; text-align: right; font-size: .9rem; }
+.estrellas--cancion button { font-size: 1.25rem; }
+.canciones__disco { list-style: none; color: var(--cian); padding: 1rem .8rem .3rem; font-size: .95rem; }
+.nota-mini { color: var(--cian); font-size: .75rem; }
+
+/* Likes y respuestas */
+.resena__acciones { display: flex; gap: .8rem; margin-top: -.4rem; }
+.accion {
+  background: rgb(3 4 94 / .5); border: 1px solid rgb(72 202 228 / .35); color: var(--blanco); border-radius: 999px;
+  padding: .3em .9em; font: inherit; font-size: .85rem; cursor: pointer; display: inline-flex; align-items: center; gap: .35em;
+}
+.accion:hover:not([disabled]) { border-color: var(--cian); color: var(--cian); }
+.accion.on { color: #ff8fb1; border-color: #ff8fb1; }
+.accion[disabled] { opacity: .5; cursor: default; }
+.corazon { font-size: 1.05rem; line-height: 1; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hilo__resena { display: flex; gap: 1rem; align-items: center; }
+.hilo__resena > div { display: flex; flex-direction: column; gap: .3rem; }
+.hilo__titulo { font-size: 1.3rem; color: var(--claro); }
+.hilo__titulo:hover { color: var(--cian); }
+.respuestas { list-style: none; display: flex; flex-direction: column; gap: .9rem; max-height: 40vh; overflow-y: auto; }
+.respuesta { background: rgb(255 255 255 / .06); border-radius: 10px; padding: .8rem 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; }
+.respuesta p { flex-basis: 100%; font-family: var(--f-texto); letter-spacing: 0; line-height: 1.4; }
+.respuesta .borrar-resp { margin-left: auto; font-size: .8rem; }
+.responder { display: flex; gap: .8rem; align-items: flex-end; }
+.responder textarea { flex: 1; background: var(--gris); border: 0; border-radius: 8px; padding: .7rem .9rem; font: inherit; color: var(--azul); resize: vertical; outline: none; }
+.responder textarea:focus { box-shadow: 0 0 0 3px var(--cian); }
+
+/* Afinidad */
+.afinidad { display: inline-block; background: var(--cian); color: var(--azul); border-radius: 999px; padding: .15em .8em; font-size: .85rem; font-weight: 500; }
+.afinidad-perfil { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.artistas-comunes { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: 1.2rem; }
+.miembro .artistas-comunes { margin-top: 0; font-size: .8rem; justify-content: center; }
+.tu-nota-mini { color: var(--cian); opacity: 1; }
+.titulo-seccion .nota { font-size: .85rem; }
+
+@media (max-width: 800px) {
+  .album-hero { grid-template-columns: 1fr; gap: 1.6rem; }
+  .album-hero__portada { width: min(280px, 80%); }
+  .cancion { grid-template-columns: 2.5ch 1fr auto; }
+  .cancion__media, .cancion__dur { display: none; }
+}
