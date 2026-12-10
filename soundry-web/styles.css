@@ -847,3 +847,14 @@ a.resena__titulo:hover { color: var(--cian); }
   .cancion { grid-template-columns: 2.5ch 1fr auto; }
   .cancion__media, .cancion__dur { display: none; }
 }
+
+/* Canciones del álbum: el nombre abre la ventana para valorarla / favorito / reseña */
+button.cancion__titulo {
+  background: none; border: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit;
+  text-align: left; cursor: pointer; align-items: flex-start;
+}
+button.cancion__titulo > span:first-child { text-decoration: underline transparent; text-underline-offset: 4px; transition: color .15s, text-decoration-color .15s; }
+button.cancion__titulo:hover > span:first-child, button.cancion__titulo:focus-visible > span:first-child { color: var(--cian); text-decoration-color: var(--cian); }
+button.cancion__titulo:focus-visible { outline: 2px solid var(--cian); outline-offset: 4px; border-radius: 4px; }
+.cancion__marcas { color: var(--cian); font-size: .9rem; margin-left: .4rem; white-space: nowrap; }
+.cancion__marcas small { opacity: .7; font-size: .75rem; }

@@ -13,7 +13,7 @@
   const rid = () => Math.random().toString(36).slice(2, 10);
   const now = () => new Date().toISOString();
   const PAGE = document.body.dataset.page || "";
-  const VERSION = "8";
+  const VERSION = "9";
   console.info("[Sound.ry] versión " + VERSION + " cargada desde " + location.href);
   const TYPE = { album: "Album", ep: "EP", single: "Single" };
 
@@ -214,7 +214,7 @@
     return out.sort((x, y) => x.date.localeCompare(y.date));
   };
   const albumKey = (title, artist) => norm(title) + "|" + norm(artist);
-  const enlaceAlbum = (it, owner) => `album.html#i-${it.id}-${owner.id}`;
+  const enlaceAlbum = (it, owner) => it.desde && it.desde.ref ? `album.html${it.desde.ref}` : `album.html#i-${it.id}-${owner.id}`;
 
   function reviewCard(it, owner) {
     const largo = it.review.length > 260;
@@ -805,7 +805,7 @@
       if (!title || !artist) { err.textContent = "Title and artist are required."; err.hidden = false; return; }
       if (year && !/^\d{4}$/.test(year)) { err.textContent = "Year must have 4 digits."; err.hidden = false; return; }
       const review = form.review.value.trim();
-      const datos = { type: form.type.value, title, artist, year: year ? +year : "", rating, review, liked: form.liked.checked, fav: form.fav.checked, cover, ext };
+      const datos = { type: form.type.value, title, artist, year: year ? +year : "", rating, review, liked: form.liked.checked, fav: form.fav.checked, cover, ext, desde: it.desde || null };
       datos.coverBuscada = null;
       if (nuevo) {
         const n = { id: rid(), added: now(), reviewDate: review ? now() : null, ...datos };
@@ -1376,6 +1376,16 @@
       usuarios().forEach((u) => { const t = (u.trackRatings || {})[key]; if (t && t.r[k] && t.r[k].v) v.push(t.r[k].v); });
       return v.length ? { media: v.reduce((x, y) => x + y, 0) / v.length, n: v.length } : null;
     };
+    const artistaDe = (t) => t.artist || meta.artist;
+    const cancionGuardada = (t) => yo.items.find((i) => i.type === "single" && albumKey(i.title, i.artist) === albumKey(t.title, artistaDe(t)));
+    const refDisco = meta.ext && (meta.ext.s === "itunes" || meta.ext.s === "deezer") ? `#${meta.ext.s}-${meta.ext.id}` : location.hash;
+    // Pone la misma nota en las estrellas de la lista y en la canción guardada en Singles
+    const sincronizarNota = (t, v) => {
+      yo.trackRatings = yo.trackRatings || {};
+      const tr = (yo.trackRatings[key] = yo.trackRatings[key] || { t: meta.title, a: meta.artist, c: meta.cover || null, r: {} });
+      if (v) tr.r[t.k] = { n: t.title, v }; else delete tr.r[t.k];
+      if (!Object.keys(tr.r).length) delete yo.trackRatings[key];
+    };
     const total = albumActual.tracks.reduce((x, t) => x + t.ms, 0);
     const discos = new Set(albumActual.tracks.map((t) => t.disc)).size;
     const picker = (valor, attrs, s = "") => `<div class="estrellas estrellas--pick${s}" role="radiogroup">${[1, 2, 3, 4, 5].map((v) => `<button type="button" ${attrs} data-v="${v}" aria-label="${v} stars" class="${v <= valor ? "on" : ""}">★</button>`).join("")}</div>`;
@@ -1402,13 +1412,16 @@
       </section>
 
       <section class="seccion">
-        <h2 class="titulo-seccion titulo-seccion--abajo"><span>Songs</span><span class="nota">Rate the songs you've listened to</span></h2>
+        <h2 class="titulo-seccion titulo-seccion--abajo"><span>Songs</span><span class="nota">Click a song to rate it, add it to your favourites or review it</span></h2>
         ${albumActual.tracks.length ? `<ol class="canciones">${albumActual.tracks.map((t, i) => {
           const c = notaCancion(t.k);
           const nuevaDisco = discos > 1 && (i === 0 || albumActual.tracks[i - 1].disc !== t.disc);
           return `${nuevaDisco ? `<li class="canciones__disco">Disc ${t.disc}</li>` : ""}<li class="cancion">
             <span class="cancion__n">${t.n}</span>
-            <span class="cancion__titulo">${esc(t.title)}${t.artist && norm(t.artist) !== norm(meta.artist) ? `<small>${esc(t.artist)}</small>` : ""}</span>
+            <button type="button" class="cancion__titulo" data-abrir-cancion="${t.k}" title="Rate, like or review this song">
+              <span>${esc(t.title)}${(() => { const sg = cancionGuardada(t); return sg ? ` <span class="cancion__marcas">${sg.fav ? "★" : ""}${sg.liked ? "♥" : ""}${sg.review ? "✎" : ""} <small>in your singles</small></span>` : ""; })()}</span>
+              ${t.artist && norm(t.artist) !== norm(meta.artist) ? `<small>${esc(t.artist)}</small>` : ""}
+            </button>
             <span class="cancion__media">${c ? `★ ${c.media.toFixed(1)} <small>(${c.n})</small>` : ""}</span>
             ${picker((mias[t.k] || {}).v || 0, `data-cancion="${t.k}" data-titulo="${esc(t.title)}"`, " estrellas--cancion")}
             <span class="cancion__dur">${t.ms ? duracion(t.ms) : ""}</span>
@@ -1451,13 +1464,29 @@
       guardar(); render();
     }));
     $$("[data-cancion]").forEach((b) => (b.onclick = () => {
-      const v = +b.dataset.v, k = b.dataset.cancion;
-      yo.trackRatings = yo.trackRatings || {};
-      const t = (yo.trackRatings[key] = yo.trackRatings[key] || { t: meta.title, a: meta.artist, c: meta.cover || null, r: {} });
-      const actual = (t.r[k] || {}).v || 0;
-      if (actual === v) delete t.r[k]; else t.r[k] = { n: b.dataset.titulo, v };
-      if (!Object.keys(t.r).length) delete yo.trackRatings[key];
+      const v = +b.dataset.v;
+      const t = albumActual.tracks.find((x) => x.k === b.dataset.cancion);
+      const actual = (mias[t.k] || {}).v || 0;
+      const nueva = actual === v ? 0 : v;
+      sincronizarNota(t, nueva);
+      const sg = cancionGuardada(t);
+      if (sg) sg.rating = nueva;
       guardar(); render();
+    }));
+    // Pulsar el nombre de una canción: ventana para valorarla, darle like/favorito y reseñarla
+    $$("[data-abrir-cancion]").forEach((b) => (b.onclick = () => {
+      const t = albumActual.tracks.find((x) => x.k === b.dataset.abrirCancion);
+      const despues = () => {
+        const sg = cancionGuardada(t);
+        if (sg) sincronizarNota(t, sg.rating || 0);
+        guardar(); render();
+      };
+      const sg = cancionGuardada(t);
+      if (sg) { if (!sg.desde) sg.desde = { ref: refDisco, album: meta.title }; itemForm(sg, "single", despues); return; }
+      itemForm(null, "single", despues, {
+        type: "single", title: t.title, artist: artistaDe(t), year: meta.year || "", cover: meta.cover || null, ext: null,
+        rating: (mias[t.k] || {}).v || 0, desde: { ref: refDisco, album: meta.title },
+      });
     }));
   };
 
