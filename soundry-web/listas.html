@@ -23,10 +23,14 @@
     <div class="cabecera-listas">
       <h1>View and create</h1>
       <a href="crear-lista.html" class="boton" id="crear">Create List</a>
+      <div class="buscador">
+        <input id="buscar-lista" type="search" placeholder="Search lists by name, tag, song or member…" aria-label="Search lists">
+      </div>
+      <nav class="tags-listas" id="tags-listas" aria-label="Filter by tag"></nav>
     </div>
 
     <section class="seccion">
-      <h2 class="titulo-seccion"><span>Popular this week</span><a href="#all" id="ver-mas">More</a></h2>
+      <h2 class="titulo-seccion"><span id="titulo-listas">Popular this week</span><a href="#all" id="ver-mas">More</a></h2>
       <div class="rejilla rejilla--3 rejilla--listas" id="listas-populares"></div>
     </section>
   </main>
@@ -42,6 +46,17 @@
       </div>
     </div>
   </footer>
-  <script src="app.js"></script>
+  <!-- El código está repartido en varios archivos (carpeta js/); el orden importa -->
+  <script src="js/1-utilidades.js"></script>
+  <script src="js/2-datos.js"></script>
+  <script src="js/3-componentes.js"></script>
+  <script src="js/4-musica.js"></script>
+  <script src="js/5-ventanas.js"></script>
+  <script src="js/paginas/acceso.js"></script>
+  <script src="js/paginas/inicio-explorar.js"></script>
+  <script src="js/paginas/album.js"></script>
+  <script src="js/paginas/listas-miembros.js"></script>
+  <script src="js/paginas/perfil.js"></script>
+  <script src="js/6-arranque.js"></script>
 </body>
 </html>
