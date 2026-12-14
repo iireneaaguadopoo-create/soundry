@@ -910,3 +910,32 @@ button.cancion__titulo:focus-visible { outline: 2px solid var(--cian); outline-o
   .titulo-seccion { flex-wrap: wrap; gap: .4rem; }
   .album-hero__acciones { gap: .8rem; }
 }
+
+/* =========================================================
+   Arreglo: rejilla de reseñas (columnas iguales, títulos largos)
+   ========================================================= */
+.rejilla--resenas.rejilla--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rejilla--resenas .resena { min-width: 0; }
+.rejilla--resenas .resena__cabecera { align-items: flex-start; }
+.rejilla--resenas .resena__cabecera .portada-btn { width: 42%; flex: 0 0 42%; }
+.rejilla--resenas .resena__info { min-width: 0; flex: 1; }
+.rejilla--resenas .resena__titulo {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: clamp(1.1rem, 1.6vw, 1.5rem);
+}
+.rejilla--resenas .resena__info > p,
+.rejilla--resenas .resena__info > span { overflow-wrap: anywhere; }
+.rejilla--resenas .resena__texto { overflow-wrap: anywhere; }
+.accion { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 1000px) {
+  .rejilla--resenas.rejilla--3 { grid-template-columns: minmax(0, 1fr); }
+  .rejilla--resenas .resena__cabecera .portada-btn { width: 160px; flex-basis: 160px; }
+}
+@media (max-width: 680px) {
+  .rejilla--resenas .resena__cabecera .portada-btn { width: 120px; flex-basis: 120px; }
+}
