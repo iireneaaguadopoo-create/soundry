@@ -56,12 +56,19 @@ if (/^https?:$/.test(location.protocol)) {
     document.body.classList.remove("cargando");
     pintarCabecera(); render();
     setTimeout(completarPortadas, 300);
+    spotifyAlArrancar();
   });
 } else {
   console.info("[Sound.ry] modo: local (este navegador)");
   render();
   setTimeout(completarPortadas, 300);
+  spotifyAlArrancar(); // (en local no hace nada: Spotify necesita la web publicada)
 }
 window.addEventListener("hashchange", () => { cerrarModal(); render(); window.scrollTo(0, 0); });
 // Si otra pestaña cambia los datos, refrescar
 window.addEventListener("storage", (e) => { if (e.key === KEY) { DB = cargar() || DB; pintarCabecera(); render(); } });
+
+// App instalable: registra el service worker (solo cuando la web está publicada, no al abrirla como archivo)
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}

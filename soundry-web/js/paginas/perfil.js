@@ -165,17 +165,18 @@ paginas.albumes = perfilPagina("albums", coleccion(["album", "ep"], "All My Albu
 paginas.sencillos = perfilPagina("singles", coleccion(["single"], "All My Singles", "single", "+ Add single"));
 
 paginas.playlists = perfilPagina("playlist", ({ owner, mio }) => `
-  <section class="seccion">${titulo("All My Playlist", mio ? `<a class="boton boton--s" href="crear-lista.html">+ Create list</a>` : "")}
+  <section class="seccion">${titulo("All My Playlist", mio ? `<span class="titulo-acciones">${spotifyBotonesHTML()}<a class="boton boton--s" href="crear-lista.html">+ Create list</a></span>` : "")}
     <div class="playlists">${owner.lists.map((l) => `
       <article class="playlist">
         ${listCard(l, owner, { noAuthor: true })}
         <div>
+          ${l.spotify ? `<p class="de-spotify">${ICONO_SPOTIFY} Synced from Spotify${l.spotify.url ? ` · <a href="${esc(l.spotify.url)}" target="_blank" rel="noopener">Open in Spotify</a>` : ""}</p>` : ""}
           ${tagsHTML(l)}
           <p class="resena__texto">${esc(l.desc || "No description.")}</p>
           <p class="tarjeta__sub">${l.entries.slice(0, 4).map((e) => esc(e.title)).join(" · ")}${l.entries.length > 4 ? " …" : ""}</p>
           ${mio ? `<p class="acciones-lista"><a href="crear-lista.html#edit-${l.id}" class="enlace">Edit</a></p>` : ""}
         </div>
-      </article>`).join("") || vacio(mio ? "You haven't made any lists yet." : "No lists yet.", mio ? `<a class="boton" href="crear-lista.html">Create your first list</a>` : "")}
+      </article>`).join("") || vacio(mio ? "You haven't made any lists yet." : "No lists yet.", mio ? `<a class="boton" href="crear-lista.html">Create your first list</a>${spotifyDisponible() && !spotifyConectado() ? ` <button type="button" class="boton boton--spotify" data-spotify="conectar">${ICONO_SPOTIFY} Import from Spotify</button>` : ""}` : "")}
     </div>
   </section>`);
 

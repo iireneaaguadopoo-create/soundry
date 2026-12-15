@@ -182,6 +182,7 @@ function listView(list, owner) {
           ${tagsHTML(list)}
         </div>
       </div>
+      ${list.spotify ? `<p class="de-spotify">${ICONO_SPOTIFY} Synced from Spotify: changes made there show up here automatically.${list.spotify.url ? ` <a href="${esc(list.spotify.url)}" target="_blank" rel="noopener">Open in Spotify</a>` : ""}</p>` : ""}
       ${list.desc ? `<p class="resena__texto">${esc(list.desc)}</p>` : ""}
       <ol class="lista-items lista-items--vista">
         ${list.entries.map((e) => `<li>${coverHTML(findItem(e.title, e.artist, e.cover), "mini")}<span class="t"><strong>${esc(e.title)}</strong><br><small>${esc(e.artist)}</small></span></li>`).join("") || "<li>This list is empty.</li>"}
@@ -192,14 +193,17 @@ function listView(list, owner) {
     </div>`);
   const borrar = $(".borrar", box);
   if (borrar) borrar.onclick = async () => {
-    const ok = await confirmar({ titulo: `Delete the list “${list.name}”?`, texto: `It has ${list.entries.length} ${list.entries.length === 1 ? "entry" : "entries"}. You can undo it right after.` });
+    const ok = await confirmar({ titulo: `Delete the list “${list.name}”?`, texto: `It has ${list.entries.length} ${list.entries.length === 1 ? "entry" : "entries"}. You can undo it right after.` + (list.spotify ? " It will stay in Spotify and won't be imported again." : "") });
     if (!ok) return;
     const pos = owner.lists.findIndex((l) => l.id === list.id);
     owner.lists.splice(pos, 1);
+    // Si venía de Spotify, recordar que no se vuelva a importar
+    if (list.spotify) owner.spotifyOcultas = [...(owner.spotifyOcultas || []), list.spotify.id];
     log(owner, `Deleted the list “${list.name}”`);
     guardar(); cerrarModal(); render();
     toastDeshacer(`List “${list.name}” deleted`, () => {
       owner.lists.splice(Math.min(pos, owner.lists.length), 0, list);
+      if (list.spotify) owner.spotifyOcultas = (owner.spotifyOcultas || []).filter((id) => id !== list.spotify.id);
       if (owner.activity && owner.activity[0] && owner.activity[0].text === `Deleted the list “${list.name}”`) owner.activity.shift();
       guardar(); render();
     });

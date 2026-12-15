@@ -939,3 +939,23 @@ button.cancion__titulo:focus-visible { outline: 2px solid var(--cian); outline-o
 @media (max-width: 680px) {
   .rejilla--resenas .resena__cabecera .portada-btn { width: 120px; flex-basis: 120px; }
 }
+
+/* =========================================================
+   Spotify
+   ========================================================= */
+.titulo-acciones { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .6rem; justify-content: flex-end; }
+.icono-spotify { width: 1.1em; height: 1.1em; vertical-align: -.18em; flex-shrink: 0; }
+.boton--spotify { background: #1ed760; color: #03045e; display: inline-flex; align-items: center; gap: .45em; }
+.boton--spotify:hover { filter: brightness(1.08); }
+.boton--spotify[disabled] { opacity: .7; cursor: progress; }
+.spotify-estado { display: inline-flex; align-items: center; gap: .6rem; font-size: .85rem; color: #1ed760; flex-wrap: wrap; }
+.spotify-estado .enlace { font-size: .8rem; color: var(--claro); opacity: .8; }
+.de-spotify { color: #1ed760; font-size: .8rem; display: flex; align-items: center; gap: .4em; flex-wrap: wrap; margin-bottom: .4rem; }
+.de-spotify a { color: var(--claro); text-decoration: underline; }
+.vista .de-spotify { margin: .2rem 0 .6rem; }
+.spotify-sincronizando .boton--spotify[data-spotify="sync"] { opacity: .6; pointer-events: none; }
+.vacio .boton--spotify { margin-left: .4rem; }
+@media (max-width: 680px) {
+  .titulo-acciones { justify-content: flex-start; }
+  .vacio .boton--spotify { margin: .8rem 0 0; }
+}
